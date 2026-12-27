@@ -114,11 +114,15 @@
 
   const form=document.getElementById('project-form');
   if(form){
+    form.querySelector('button[type=submit]').disabled=false;
     form.addEventListener('submit',async e=>{
       e.preventDefault();
       const status=form.querySelector('.form-status');
       const button=form.querySelector('button[type="submit"]');
+      if(button.disabled) return;
       const fd=new FormData(form);
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),20000);
       fd.append('_subject',`New Revorix project inquiry — ${fd.get('service')}`);
       fd.append('_template','table');
       status.textContent='Sending your project inquiry…';
@@ -127,16 +131,19 @@
       try{
         const response=await fetch('https://formsubmit.co/ajax/ti.sheiikh@gmail.com',{
           method:'POST',
+          signal:controller.signal,
           headers:{Accept:'application/json'},
           body:fd
         });
         const result=await response.json().catch(()=>({}));
-        if(!response.ok||result.success===false) throw new Error('Submission failed');
-        status.textContent='Thank you — your project inquiry has been submitted. We’ll reply to the email address you provided.';
+        const confirmed = result?.success === true || result?.success === 'true';
+        if(!response.ok || !confirmed) throw new Error('Submission unconfirmed');
+        status.textContent='Your inquiry was submitted. We’ll reply at the email address you provided.';
         form.reset();
       }catch(error){
-        status.textContent='We could not send the form automatically. Please email ti.sheiikh@gmail.com or message us on Fiverr.';
+        status.textContent='We couldn’t confirm submission. Your text is still here. Please copy it and use the email or Fiverr link on this page.';
       }finally{
+        clearTimeout(timeout);
         button.disabled=false;
         button.removeAttribute('aria-busy');
       }
