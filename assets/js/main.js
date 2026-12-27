@@ -168,7 +168,10 @@
       if(copyPanel) copyPanel.hidden=true;
       if(copyStatus) copyStatus.textContent='';
       const controller=new AbortController();
-      const timeout=setTimeout(()=>controller.abort(),20000);
+      const delayNote=setTimeout(()=>{
+        status.textContent='We’re still waiting for confirmation. You can leave this page open while we check.';
+      },12000);
+      const timeout=setTimeout(()=>controller.abort(),45000);
       fd.append('_subject',`New Revorix project inquiry — ${fd.get('service')}`);
       fd.append('_template','table');
       status.textContent='Sending your project inquiry…';
@@ -188,9 +191,10 @@
         if(brief(new FormData(form))===original) form.reset();
         else status.textContent='Your earlier brief was submitted. Your latest edits are still here and have not been sent.';
       }catch(error){
-        status.textContent='We couldn’t confirm submission. Your text is still here. You can email your brief to ti.sheiikh@gmail.com or copy it for Fiverr.';
+        status.textContent='We couldn’t confirm submission. Your inquiry may have arrived. Your text is still here if you prefer to email it or copy it for Fiverr.';
         if(copyPanel) copyPanel.hidden=false;
       }finally{
+        clearTimeout(delayNote);
         clearTimeout(timeout);
         button.disabled=false;
         button.removeAttribute('aria-busy');
