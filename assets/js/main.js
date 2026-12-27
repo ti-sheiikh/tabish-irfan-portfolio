@@ -114,13 +114,59 @@
 
   const form=document.getElementById('project-form');
   if(form){
+    const status=form.querySelector('.form-status');
+    const emailLink=form.querySelector('[data-email-brief]');
+    const copyPanel=form.querySelector('[data-copy-panel]');
+    const copyButton=form.querySelector('[data-copy-brief]');
+    const copyStatus=form.querySelector('[data-copy-status]');
+    const serviceName=fd=>String(fd.get('service')||'Project').replace(/[\r\n]+/g,' ');
+    const brief=fd=>[
+      serviceName(fd), '', String(fd.get('summary')||'').trim(), '',
+      String(fd.get('name')||'').trim(), String(fd.get('email')||'').trim()
+    ].join('\r\n').trim();
+    if(emailLink && copyPanel && copyButton && copyStatus){
+      const address=emailLink.getAttribute('href');
+      emailLink.addEventListener('click',e=>{
+        const fd=new FormData(form);
+        const url=address+'?subject='+encodeURIComponent('Revorix inquiry - '+serviceName(fd))+
+          '&body='+encodeURIComponent(brief(fd));
+        if(url.length>1800){
+          e.preventDefault();
+          copyPanel.hidden=false;
+          status.textContent='Your brief is too long for an email link. Copy it below and paste it into a message to ti.sheiikh@gmail.com.';
+          copyButton.focus();
+          return;
+        }
+        emailLink.href=url;
+        setTimeout(()=>{emailLink.href=address;},0);
+      });
+      copyButton.addEventListener('click',async ()=>{
+        const text=brief(new FormData(form));
+        try{
+          await navigator.clipboard.writeText(text);
+          copyStatus.textContent='Brief copied. Paste it into an email to ti.sheiikh@gmail.com or a Fiverr message.';
+        }catch{
+          copyStatus.textContent='Select and copy the text below.';
+          const area=document.createElement('textarea');
+          area.readOnly=true;
+          area.value=text;
+          area.setAttribute('aria-label','Project brief to copy');
+          copyStatus.appendChild(area);
+          area.focus();
+          area.select();
+        }
+      });
+      form.addEventListener('input',()=>{copyStatus.textContent='';});
+    }
     form.querySelector('button[type=submit]').disabled=false;
     form.addEventListener('submit',async e=>{
       e.preventDefault();
-      const status=form.querySelector('.form-status');
       const button=form.querySelector('button[type="submit"]');
       if(button.disabled) return;
       const fd=new FormData(form);
+      const original=brief(fd);
+      if(copyPanel) copyPanel.hidden=true;
+      if(copyStatus) copyStatus.textContent='';
       const controller=new AbortController();
       const timeout=setTimeout(()=>controller.abort(),20000);
       fd.append('_subject',`New Revorix project inquiry — ${fd.get('service')}`);
@@ -132,16 +178,18 @@
         const response=await fetch('https://formsubmit.co/ajax/ti.sheiikh@gmail.com',{
           method:'POST',
           signal:controller.signal,
-          headers:{Accept:'application/json'},
-          body:fd
+          headers:{Accept:'application/json','Content-Type':'application/json'},
+          body:JSON.stringify(Object.fromEntries(fd))
         });
         const result=await response.json().catch(()=>({}));
         const confirmed = result?.success === true || result?.success === 'true';
         if(!response.ok || !confirmed) throw new Error('Submission unconfirmed');
         status.textContent='Your inquiry was submitted. We’ll reply at the email address you provided.';
-        form.reset();
+        if(brief(new FormData(form))===original) form.reset();
+        else status.textContent='Your earlier brief was submitted. Your latest edits are still here and have not been sent.';
       }catch(error){
-        status.textContent='We couldn’t confirm submission. Your text is still here. Please copy it and use the email or Fiverr link on this page.';
+        status.textContent='We couldn’t confirm submission. Your text is still here. You can email your brief to ti.sheiikh@gmail.com or copy it for Fiverr.';
+        if(copyPanel) copyPanel.hidden=false;
       }finally{
         clearTimeout(timeout);
         button.disabled=false;
