@@ -114,9 +114,8 @@
 
   const form=document.getElementById('project-form');
   if(form){
-    const status=form.querySelector('.form-status');
+    const status=form.querySelector('[role="status"]') || form.querySelector('.form-status');
     const emailLink=form.querySelector('[data-email-brief]');
-    const copyPanel=form.querySelector('[data-copy-panel]');
     const copyButton=form.querySelector('[data-copy-brief]');
     const copyStatus=form.querySelector('[data-copy-status]');
     const serviceName=fd=>String(fd.get('service')||'Project').replace(/[\r\n]+/g,' ');
@@ -124,7 +123,8 @@
       serviceName(fd), '', String(fd.get('summary')||'').trim(), '',
       String(fd.get('name')||'').trim(), String(fd.get('email')||'').trim()
     ].join('\r\n').trim();
-    if(emailLink && copyPanel && copyButton && copyStatus){
+    if(emailLink && copyButton && copyStatus){
+      copyButton.disabled=false;
       const address=emailLink.getAttribute('href');
       emailLink.addEventListener('click',e=>{
         const fd=new FormData(form);
@@ -132,8 +132,7 @@
           '&body='+encodeURIComponent(brief(fd));
         if(url.length>1800){
           e.preventDefault();
-          copyPanel.hidden=false;
-          status.textContent='Your brief is too long for an email link. Copy it below and paste it into a message to ti.sheiikh@gmail.com.';
+          copyStatus.textContent='Your brief is too long for an email link. Choose Copy brief and paste it into a message to ti.sheiikh@gmail.com.';
           copyButton.focus();
           return;
         }
@@ -141,7 +140,10 @@
         setTimeout(()=>{emailLink.href=address;},0);
       });
       copyButton.addEventListener('click',async ()=>{
-        const text=brief(new FormData(form));
+        const fd=new FormData(form);
+        const summary=String(fd.get('summary')||'').trim();
+        if(!summary){copyStatus.textContent='Write a project summary before copying.';return;}
+        const text=serviceName(fd)+'\r\n\r\n'+summary;
         try{
           await navigator.clipboard.writeText(text);
           copyStatus.textContent='Brief copied. Paste it into an email to ti.sheiikh@gmail.com or a Fiverr message.';
@@ -165,13 +167,12 @@
       if(button.disabled) return;
       const fd=new FormData(form);
       const original=brief(fd);
-      if(copyPanel) copyPanel.hidden=true;
       if(copyStatus) copyStatus.textContent='';
       const controller=new AbortController();
       const delayNote=setTimeout(()=>{
         status.textContent='We’re still waiting for confirmation. You can leave this page open while we check.';
       },12000);
-      const timeout=setTimeout(()=>controller.abort(),45000);
+      const timeout=setTimeout(()=>controller.abort(),75000);
       fd.append('_subject',`New Revorix project inquiry — ${fd.get('service')}`);
       fd.append('_template','table');
       status.textContent='Sending your project inquiry…';
@@ -191,8 +192,7 @@
         if(brief(new FormData(form))===original) form.reset();
         else status.textContent='Your earlier brief was submitted. Your latest edits are still here and have not been sent.';
       }catch(error){
-        status.textContent='We couldn’t confirm submission. Your inquiry may have arrived. Your text is still here if you prefer to email it or copy it for Fiverr.';
-        if(copyPanel) copyPanel.hidden=false;
+        status.textContent='We couldn’t confirm submission. Your inquiry may already have arrived. We’ve kept the text here so you can copy it.';
       }finally{
         clearTimeout(delayNote);
         clearTimeout(timeout);
